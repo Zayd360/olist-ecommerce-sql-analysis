@@ -14,6 +14,11 @@
 - **Reviews average 4.09/5**, but office_furniture is the worst category (3.49, with 21% one-star reviews).
 - **Only 3.0% of customers ever order twice** — yet they bring 5.6% of revenue. Retention is the growth lever.
 - **Revenue is not concentrated:** the top seller takes just 1.72%; the top 10 together take 13.27%, and ~3,085 other sellers share the remaining 86.73%.
+- **Cohort retention is near zero (PostgreSQL Q12):** in every monthly cohort, only 0.2–0.7% of customers order again the next month, and 0.1–0.4% are still ordering 3–6 months later. Repeat buying is rare *and* slow.
+- **But repeat buyers who do return, return fast (Q13):** median 29 days to the second order (mean 81.2 — a long tail); 50.4% are back within 30 days, 68.1% within 90. The first month after a first order is the window to win a repeat buyer.
+- **Only 782 champions (Q14):** 0.8% of customers are repeat + recent buyers (1.7% of revenue). Another 1,258 repeat buyers (1.3%) have gone quiet — avg 401 days since their last order — and hold 2.5% of revenue. They are the cheapest retention win.
+- **No category dominates (Q15):** the top category is 9.3% of product revenue; the top 3 together are 25.9%, the top 15 are 76.3%.
+- **Growth is real but lumpy (Q11):** November 2017 jumped +53.6% month-over-month (Black Friday); the 3-month moving average settled around R$ 1.0–1.1M/month in 2018. Ignore the January 2017 MoM figure (+649,979.9%) — December 2016 had a single R$ 19.62 delivered order, so the percentage is an artifact, not growth.
 
 Full numbers per question: see [`results/results.md`](results/results.md).
 
@@ -30,9 +35,19 @@ Full numbers per question: see [`results/results.md`](results/results.md).
 9. Top 3 products by revenue within each of the top 5 categories (RANK)
 10. Seller concentration: top 10 sellers by revenue vs all the rest
 
+## The 5 PostgreSQL-only questions
+
+These exist only in `postgres/` — they use the features SQLite makes painful to show well (`LAG`, `PERCENTILE_CONT`, `NTILE`, full cohort analysis). All 10 SQLite checks were re-run against PostgreSQL and match to the cent (see `postgres/verify_pg.sql` — 10/10 PASS).
+
+11. Monthly growth: month-over-month change (`LAG`), running total, 3-month moving average
+12. Cohort analysis: first-purchase month per customer, retention at months 1 / 2 / 3 / 6 / 12
+13. Time to second order: average vs median gap (`PERCENTILE_CONT`), % back within 30 / 90 days
+14. RFM segmentation: recency quartiles (`NTILE`) + explicit repeat/one-time bands, revenue per segment
+15. Category Pareto: cumulative share of revenue by category (`SUM() OVER`)
+
 ## SQL skills demonstrated
 
-Joins (including multi-table joins), `GROUP BY` / `HAVING`, CTEs, window functions (`SUM() OVER`, `RANK()`), subqueries, `CASE`, date functions (`strftime`, `julianday`), conditional aggregation, `COALESCE` for missing values.
+Joins (including multi-table joins), `GROUP BY` / `HAVING`, CTEs, window functions (`SUM() OVER`, `RANK()`, `LAG()`, `NTILE()`, `PERCENTILE_CONT`, moving averages), subqueries, `CASE`, date functions (`strftime`, `julianday` in SQLite; `TO_CHAR`, `DATE_TRUNC`, `EXTRACT(EPOCH …)` in PostgreSQL), conditional aggregation, `COALESCE` for missing values.
 
 ## Schema
 
@@ -51,21 +66,50 @@ Convention: "revenue" = `SUM(payments.payment_value)` for **delivered** orders o
 
 ## How to run
 
+### SQLite (original)
+
 ```bash
 sqlite3 ecommerce.db < analysis.sql        # run all 10 queries
 ```
 
 Or open `ecommerce.db` in [DB Browser for SQLite](https://sqlitebrowser.org/) and run the queries from `analysis.sql` one by one. To rebuild the database from the CSVs: `python3 load_data.py`. To re-run all queries and regenerate the result CSVs: `python3 run_queries.py`.
 
+### PostgreSQL (new — the version that proves real-database SQL)
+
+```bash
+bash postgres/load_pg.sh                    # create db `olist`, load the 8 CSVs
+psql -U postgres -d olist -f postgres/analysis_pg.sql            # Q1–Q10, ported
+psql -U postgres -d olist -f postgres/analysis_pg_advanced.sql   # Q11–Q15, new
+psql -U postgres -d olist -f postgres/verify_pg.sql              # 10 checks vs SQLite
+python3 postgres/run_pg.py                  # run everything, save CSVs to postgres/results/
+```
+
+Verified on PostgreSQL 16.2. The loader uses `\copy`, so it works with any local PostgreSQL — no extensions needed.
+
+### Data quirks found while loading into PostgreSQL
+
+SQLite's loose typing hid two things that real types caught:
+
+- **`review_id` is not unique.** 789 review ids appear more than once, attached to different orders (e.g. `3242cc30…` belongs to two different orders). The `reviews` table therefore has no primary key on `review_id` — enforcing one would silently drop real rows and change the review counts.
+- **Money is exact in PostgreSQL, float in SQLite.** `payment_value` is `NUMERIC(10,2)` here vs `REAL` in SQLite. All headline totals still match to the cent (total revenue R$ 15,422,461.77 in both), which is the point of `verify_pg.sql`.
+
 ## Files
 
-- `analysis.sql` — the 10 numbered, commented queries
-- `schema.sql` — `CREATE TABLE` statements for all 8 tables
+- `analysis.sql` — the 10 numbered, commented queries (SQLite)
+- `schema.sql` — `CREATE TABLE` statements for all 8 tables (SQLite)
 - `ecommerce.db` — SQLite database (68 MB)
 - `data/` — the 8 source CSVs from Olist
 - `results/` — `q01.csv` … `q10.csv` (actual query output) + `results.md`
-- `load_data.py`, `run_queries.py` — build / run helpers
+- `load_data.py`, `run_queries.py` — build / run helpers (SQLite)
+- `postgres/` — the PostgreSQL version:
+  - `schema_pg.sql` — tables with real types (`TIMESTAMP`, `NUMERIC`, PKs/FKs, indexes)
+  - `load_pg.sh` — creates the `olist` database and bulk-loads the CSVs with `\copy`
+  - `analysis_pg.sql` — Q1–Q10 ported to PostgreSQL
+  - `analysis_pg_advanced.sql` — Q11–Q15: growth, cohorts, time-to-second-order, RFM, Pareto
+  - `verify_pg.sql` — 10 checks proving PostgreSQL matches the SQLite numbers
+  - `run_pg.py` — runs all 15 queries and saves `results/pg_q01.csv` … `pg_q15.csv`
+  - `results/` — the PostgreSQL query outputs
 
 ## Tools
 
-SQLite, SQL, Python (pandas + sqlite3, only for loading the CSVs and saving results).
+SQLite, **PostgreSQL 16**, SQL, Python (pandas + sqlite3, only for loading the CSVs and saving results).

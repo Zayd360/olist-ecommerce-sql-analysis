@@ -1,0 +1,6 @@
+segment,customers,pct_of_customers,revenue_brl,pct_of_revenue,avg_orders_per_customer,avg_recency_days
+New one-time buyers,45135,48.3,7298854.02,47.3,1.00,160
+"One-time, long gone",45421,48.7,7259250.54,47.1,1.00,413
+"At risk (repeat, gone quiet)",1258,1.3,378488.93,2.5,2.08,401
+Champions (repeat + recent),782,0.8,257307.98,1.7,2.16,107
+Loyal repeat buyers,761,0.8,228560.30,1.5,2.13,217
