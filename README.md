@@ -1,6 +1,6 @@
 # Brazilian E-Commerce — SQL Portfolio Project
 
-**What Olist is:** Olist is a Brazilian marketplace that lets small sellers sell on big channels (like a Shopify for Brazil). This project answers 10 business questions a data analyst at Olist would actually be asked — about revenue, customers, delivery, reviews and sellers — using only SQL on the real public dataset.
+**What Olist is:** Olist is a Brazilian marketplace that lets small sellers sell on big channels (like a Shopify for Brazil). This project answers 15 business questions a data analyst at Olist would actually be asked — about revenue, customers, delivery, reviews and sellers — using SQL on the real public dataset. **PostgreSQL 16 is the main version** (`postgres/`): the 10 original questions ported, plus 5 more — cohort retention, time-to-second-order, RFM and Pareto. The original SQLite version is still here too.
 
 **Dataset:** Brazilian E-Commerce Public Dataset by Olist (100k orders, Sep 2016 – Oct 2018), downloaded directly from the official Olist GitHub repo. Currency is Brazilian Real (R$).
 
@@ -66,15 +66,7 @@ Convention: "revenue" = `SUM(payments.payment_value)` for **delivered** orders o
 
 ## How to run
 
-### SQLite (original)
-
-```bash
-sqlite3 ecommerce.db < analysis.sql        # run all 10 queries
-```
-
-Or open `ecommerce.db` in [DB Browser for SQLite](https://sqlitebrowser.org/) and run the queries from `analysis.sql` one by one. To rebuild the database from the CSVs: `python3 load_data.py`. To re-run all queries and regenerate the result CSVs: `python3 run_queries.py`.
-
-### PostgreSQL (new — the version that proves real-database SQL)
+### PostgreSQL 16 (main version)
 
 ```bash
 bash postgres/load_pg.sh                    # create db `olist`, load the 8 CSVs
@@ -85,6 +77,14 @@ python3 postgres/run_pg.py                  # run everything, save CSVs to postg
 ```
 
 Verified on PostgreSQL 16.2. The loader uses `\copy`, so it works with any local PostgreSQL — no extensions needed.
+
+### SQLite (original)
+
+```bash
+sqlite3 ecommerce.db < analysis.sql        # run all 10 queries
+```
+
+Or open `ecommerce.db` in [DB Browser for SQLite](https://sqlitebrowser.org/) and run the queries from `analysis.sql` one by one. To rebuild the database from the CSVs: `python3 load_data.py`. To re-run all queries and regenerate the result CSVs: `python3 run_queries.py`.
 
 ### Data quirks found while loading into PostgreSQL
 
@@ -112,4 +112,4 @@ SQLite's loose typing hid two things that real types caught:
 
 ## Tools
 
-SQLite, **PostgreSQL 16**, SQL, Python (pandas + sqlite3, only for loading the CSVs and saving results).
+PostgreSQL 16, SQLite, SQL, Python (pandas + sqlite3, only for loading the CSVs and saving results).
